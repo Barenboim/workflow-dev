@@ -1,0 +1,43 @@
+name: windows poller check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'src/kernel_win/**'
+      - 'test/poller_compare/**'
+      - '.github/workflows/windows-poller.yml'
+
+jobs:
+  poller:
+    name: windows poller check
+    runs-on: windows-latest
+
+    steps:
+    - uses: actions/checkout@v6
+    - name: setup msys2
+      uses: msys2/setup-msys2@v2
+      with:
+        msystem: UCRT64
+        update: true
+        install: >-
+          mingw-w64-ucrt-x86_64-gcc
+          mingw-w64-ucrt-x86_64-openssl
+    - name: create duplicate completion check tree
+      shell: pwsh
+      run: python test/poller_compare/make_dupcheck.py src/kernel_win build_poller/kernel_win_dupcheck
+    - name: build
+      shell: msys2 {0}
+      run: |
+        test/poller_compare/build_windows.sh build_poller/poller_compare.exe
+        test/poller_compare/build_windows.sh build_poller/poller_compare_dupcheck.exe build_poller/kernel_win_dupcheck
+    - name: run
+      shell: msys2 {0}
+      run: test/poller_compare/run_windows_check.sh build_poller
+    - name: upload results
+      if: always()
+      uses: actions/upload-artifact@v6
+      with:
+        name: windows-poller-results
+        path: build_poller/results
